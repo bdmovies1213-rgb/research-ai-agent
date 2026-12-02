@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Research AI — Evidence-first research assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2e;--line:#26334d;--muted:#9aabc6;--text:#edf3ff;--accent:#7c9cff;--green:#70dfb1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0%,#17274a 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.6 Inter,system-ui,Segoe UI,sans-serif}
+main{max-width:980px;margin:0 auto;padding:42px 22px 80px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:52px}.brand{font-weight:800;letter-spacing:.4px;font-size:19px}.tag{color:var(--green);font-size:12px;border:1px solid #285c50;border-radius:20px;padding:4px 10px}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.08;letter-spacing:-1.8px;margin:0 0 15px}.sub{color:var(--muted);max-width:650px;margin-bottom:30px}
+.search{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:16px;box-shadow:0 20px 60px #0004}
+input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;padding:10px}button{border:0;border-radius:10px;background:var(--accent);color:#071126;font-weight:750;padding:12px 19px;cursor:pointer;font:inherit}button:disabled{opacity:.5;cursor:wait}
+.hint{color:var(--muted);font-size:12px;margin:10px 4px 30px}.status{color:var(--green);min-height:24px;margin:18px 2px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:24px 0 12px}.toolbar h2{font-size:20px;margin:0}.secondary{background:#202c45;color:var(--text);padding:9px 13px}
+.results{display:grid;gap:13px}.card{background:linear-gradient(145deg,#141e34,#10182a);border:1px solid var(--line);border-radius:14px;padding:18px}.card h3{margin:0 0 8px;font-size:17px}.card p{color:#c0cce0;margin:0 0 12px}.source{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.source a{color:#9db5ff}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:30px;text-align:center;color:var(--muted)}
+footer{color:#71829e;font-size:12px;margin-top:44px}a{color:#a9bdff}
+@media(max-width:600px){main{padding:25px 15px}.search{flex-direction:column}.search button{width:100%}.top{margin-bottom:38px}}
+</style></head>
+<body><main>
+<div class="top"><div class="brand">⌕ RESEARCH AI</div><div class="tag">EVIDENCE-FIRST MVP</div></div>
+<h1>Research smarter.<br><span style="color:#91aaff">Know your sources.</span></h1>
+<p class="sub">Explore a topic, gather concise background information, and discover scholarly publications. Every result links to its source.</p>
+<form id="form" class="search"><input id="topic" maxlength="180" placeholder="Enter a research topic (e.g. renewable energy)" required><button id="go">Research topic →</button></form>
+<div class="hint">Uses Wikipedia for background context and Crossref for scholarly publication discovery. Internet connection required.</div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<section id="output"><div class="empty">Your research report will appear here.</div></section>
+<footer>Research AI is an exploratory assistant, not a substitute for checking original papers. Verify claims in the linked sources before relying on them.</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s);let lastReport='';
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function card(title,body,url,label){return '<article class="card"><h3>'+esc(title)+'</h3><p>'+esc(body)+'</p><div class="source">'+esc(label||'Source')+': <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a></div></article>';}
+async function research(topic){
+ const status=$('#status'),out=$('#output'),btn=$('#go');btn.disabled=true;btn.textContent='Researching…';status.textContent='Searching background sources and scholarly publications…';out.innerHTML='';
+ const blocks=[];let errors=[];
+ try{
+  const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(topic)+'&gsrlimit=5&prop=extracts&exintro=1&explaintext=1&exchars=1100&format=json&origin=*');
+  if(!r.ok)throw new Error('Wikipedia request failed');const j=await r.json();const pages=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+  pages.forEach(p=>{if(p.extract)blocks.push({title:p.title,body:p.extract,url:'https://en.wikipedia.org/?curid='+p.pageid,label:'Wikipedia'});});
+  if(!pages.length)errors.push('No Wikipedia background results found.');
+ }catch(e){errors.push('Wikipedia: '+e.message);}
+ try{
+  const r=await fetch('https://api.crossref.org/works?query='+encodeURIComponent(topic)+'&rows=5&select=title,author,published,DOI,URL,publisher,type');
+  if(!r.ok)throw new Error('Crossref request failed');const j=await r.json();
+  (j.message?.items||[]).forEach(p=>{const title=p.title?.[0];if(!title)return;const authors=(p.author||[]).slice(0,3).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join(', ');const year=p.published?.['date-parts']?.[0]?.[0];const details=[authors,year,p.publisher,p.type].filter(Boolean).join(' · ');blocks.push({title,body:details||'Scholarly metadata record. Open the source to inspect the publication.',url:p.URL||('https://doi.org/'+p.DOI),label:'Crossref'});});
+  if(!(j.message?.items||[]).length)errors.push('No Crossref publication records found.');
+ }catch(e){errors.push('Crossref: '+e.message);}
+ const date=new Date().toLocaleString();lastReport='# Research report: '+topic+'\nGenerated: '+date+'\n\n'+blocks.map((b,i)=>(i+1)+'. '+b.title+'\n'+b.body+'\nSource: '+b.url).join('\n\n')+'\n\nNote: Verify claims against original sources.';
+ if(blocks.length){out.innerHTML='<div class="toolbar"><h2>Research report</h2><button class="secondary" id="download">↓ Export Markdown</button></div><div class="results">'+blocks.map(b=>card(b.title,b.body,b.url,b.label)).join('')+'</div>';$('#download').addEventListener('click',()=>{const blob=new Blob([lastReport],{type:'text/markdown'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='research-report.md';a.click();URL.revokeObjectURL(a.href);});status.textContent='Research complete · '+blocks.length+' source records found.'+(errors.length?' Some sources were unavailable.':'');}
+ else{out.innerHTML='<div class="empty">No results were retrieved. Check your connection and try another topic.</div>';status.textContent=errors.join(' ');}
+ btn.disabled=false;btn.textContent='Research topic →';
+}
+$('#form').addEventListener('submit',e=>{e.preventDefault();const t=$('#topic').value.trim();if(t)research(t);});
+</script></body></html>
