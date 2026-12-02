@@ -1,24 +1,19 @@
-# Research AI
+# Research AI 2.0
 
-An evidence-first research assistant MVP.
+A browser-based research workspace that collects public background sources and scholarly records, extracts abstract excerpts, identifies recurring terms, and exports a structured Markdown brief.
 
 ## Features
-- Search a topic using Wikipedia's public API for background summaries.
-- Discover scholarly publication metadata through Crossref.
-- Display direct source links.
-- Export a Markdown research report.
+- Wikipedia background article discovery
+- OpenAlex scholarly work search with abstract retrieval where available
+- Crossref metadata cross-check
+- Duplicate-title removal
+- Keyword-frequency theme extraction
+- Abstract excerpts linked to their paper records
+- Source browser and Markdown export
+- No API key or build step required
 
-## Run locally
-Open `index.html` in a modern browser with an internet connection. No build step or API key is required.
+## Run
+Open `index.html` in a modern browser with an internet connection, or publish the repository with GitHub Pages.
 
-## How it works
-The browser calls the public Wikipedia MediaWiki API and Crossref REST API. Results are displayed with links to the source records. Export creates a Markdown report.
-
-## Limitations
-- This MVP retrieves and organizes source records; it does not independently verify factual claims or generate AI-written synthesis.
-- Wikipedia is an encyclopedia, not a primary source.
-- Crossref metadata may be incomplete and a publication may be paywalled.
-- API availability and browser network policies can affect results.
-
-## Next improvements
-Add a backend, AI-based synthesis with citations, source quality scoring, deduplication, and PDF export.
+## Important limitations
+This is an evidence collection and structured-analysis MVP, not an LLM. Keyword frequency is not proof of importance, causation, or consensus. Citation counts are not quality scores. Always inspect original sources.
